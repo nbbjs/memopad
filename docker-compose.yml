@@ -1,0 +1,18 @@
+services:
+  memopad:
+    build: .
+    image: memopad:2.3.11
+    container_name: memopad
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data:/data            # 便签库 + 附件，备份这一份就够
+      - ./plugins:/app/plugins  # 插件目录，丢进去刷新即可生效
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

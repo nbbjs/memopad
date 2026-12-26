@@ -1,0 +1,88 @@
+#!/bin/bash
+# 卸载后回调（v2.0.3 起真的干活了）
+# ------------------------------------------------------------------
+# 之前这里只有 exit 0，所以卸载时飞牛从来不弹"是否保留数据"——
+# 弹窗不是应用自己画的，是飞牛读 wizard/uninstall 里定义的向导步骤生成的。
+# 现在 wizard/uninstall 提供了「保留数据 / 删除数据」，本脚本按用户的选择收尾。
+#
+# 选择怎么传进来：飞牛把向导字段当环境变量注入，字段名就叫 wizard_data_action。
+# 不同版本可能换成大写或带 TRIM_ 前缀，甚至把整段 JSON 当参数丢进来，所以下面
+# 把所有可能都兜一遍；一个都拿不到就按 keep 走（宁可留垃圾，也不能替用户删数据）。
+#
+# 注意：本脚本跑在应用目录可能已被删除之后，日志写不进去很正常，
+# 所有写操作都允许失败，绝不能因此非零退出（会让飞牛报卸载异常）。
+set -u
+
+APPDIR="${TRIM_APPDEST:-/var/apps/memopad}"
+VARDIR="${TRIM_PKGVAR:-}"
+LOG="$APPDIR/install.log"
+LOG_DIR="$(dirname "$LOG")"
+# 注意重定向顺序：2>/dev/null 必须写在 >> 前面。写成 ">> $LOG 2>/dev/null" 时，
+# bash 先打开文件（这一步失败就已经把错误打到终端了），后面那个 2>/dev/null 根本还没生效。
+# 卸载时应用目录常常已被删，日志写不进去是常态，绝不能让它刷一排报错。
+log () {
+  [ -d "$LOG_DIR" ] || return 0
+  printf '[%s] uninstall %s\n' "$(date '+%F %T')" "$*" 2>/dev/null >> "$LOG" || true
+}
+
+action="${wizard_data_action:-${WIZARD_DATA_ACTION:-${TRIM_WIZARD_DATA_ACTION:-}}}"
+
+# 兜底：有的版本把向导结果整体当 JSON 传进来（$1 或环境变量）
+for src in "${1:-}" "${TRIM_WIZARD_JSON:-}" "${wizard_json:-}"; do
+  [ -n "$action" ] && break
+  [ -z "$src" ] && continue
+  case "$src" in
+    *delete*) action=delete ;;
+    *keep*)   action=keep ;;
+  esac
+done
+[ -z "$action" ] && action=keep
+
+case "$action" in
+  keep|delete) ;;
+  *) log "无法识别的选择 [$action]，按 keep 处理"; action=keep ;;
+esac
+log "开始卸载收尾：action=$action VARDIR=${VARDIR:-<未注入>}"
+
+# 容器一定要清掉：同名容器留着，重装时 compose 会撞名起不来。
+docker rm -f memopad >/dev/null 2>&1 || true
+
+if [ "$action" = "delete" ]; then
+  # 只删应用自己的数据目录，且必须先做路径白名单校验。
+  # VARDIR 没注入时是空的，rm -rf "$VARDIR"/data 会变成 rm -rf /data —— 不可接受。
+  if [ -n "$VARDIR" ] && [ -d "$VARDIR" ]; then
+    case "$VARDIR" in
+      /vol*/@appdata/*|/vol*/@docker/*|*/appdata/memopad)
+        # /vol1/@appdata/../../etc 这种也能匹配上面的通配符，先挡掉 ..（2.3.9）
+        case "$VARDIR" in
+          *..*)
+            log "VARDIR 含 .. 段，拒绝删除：$VARDIR"
+            ;;
+          *)
+            rm -rf "$VARDIR/data" "$VARDIR/plugins" 2>/dev/null || true
+            rmdir "$VARDIR" 2>/dev/null || true   # 空了顺手删掉，还有别的残留就留着
+            log "已删除数据：$VARDIR/data、$VARDIR/plugins"
+            ;;
+        esac
+        ;;
+      *)
+        log "VARDIR 路径不在白名单，拒绝删除：$VARDIR"
+        ;;
+    esac
+  else
+    log "VARDIR 未注入或不存在，跳过删除"
+  fi
+  # 镜像也清掉
+  docker image ls --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
+    | grep -E '^memopad:' | while read -r img; do
+        docker rmi "$img" >/dev/null 2>&1 || true
+        log "已删除镜像 $img"
+      done
+  log "卸载完成（数据已删除）"
+else
+  # 保留：什么也不动。镜像也留着，重装时 install_init 会发现"已在本地"直接跳过 load，
+  # 省掉 40MB+ 的解包时间。
+  log "卸载完成（数据已保留：$VARDIR）"
+fi
+
+exit 0

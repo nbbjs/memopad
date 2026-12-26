@@ -1,0 +1,22 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+build-img/
+static/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# Local runtime data and secrets
+data/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Packaged binaries belong in GitHub Releases
+*.fpk
+*.tar.gz
+*.tgz
+*.zip

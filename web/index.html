@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f2f5fa" />
+  <title>MemoPad 便签</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="./icon-96.png" type="image/png" sizes="96x96" />
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon-180.png" />
+  <!--
+    首屏主题注入（v1.1.0）
+    ------------------------------------------------------------------
+    必须在主样式生效之前把 CSS 变量写进 :root，否则会先看到默认米白再闪成深色。
+    为什么不放在 React 里：useEffect 跑在首帧之后，那一下闪烁躲不掉。
+    为什么读 localStorage 而不等接口：断网也要有正确配色。
+    接口回来后 App 会再应用一次（后端可能改了配色），这里只需要"上一次的"。
+    这段代码故意写得短且全程 try/catch —— 它失败时 CSS 里的默认值兜住，不该白屏。
+  -->
+  <script>
+    (function () {
+      try {
+        var K = ['bg','surface','surface-2','surface-3','text','text-2','muted','placeholder','line','line-strong','accent','accent-fg','accent-soft','danger','danger-soft','warn','warn-soft','success','success-soft','info','info-soft','card-default','card-yellow','card-green','card-blue','card-pink','card-purple','card-orange','focus-ring','hover','scrim','radius','radius-sm','radius-lg','shadow','shadow-lg'];
+        var id = localStorage.getItem('memopad.themeId') || 'default';
+        var mode = localStorage.getItem('memopad.themeMode') || 'system';
+        var which = (mode === 'light' || mode === 'dark') ? mode
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        var raw = localStorage.getItem('memopad.themeCache');
+        var pack = null;
+        if (raw) {
+          var cached = JSON.parse(raw);
+          // v2.2.6：默认主题背景改冷白，缓存里带的是旧 token（ver!=2）就整份作废，
+          // 否则首屏会用旧的暖白刷一遍再被 JS 纠正，闪一下颜色。
+          if (!cached || cached.ver !== 2) cached = null;
+          var list = (cached && cached.packs) || [];
+          for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) pack = list[i];
+        }
+        var t = pack && pack.tokens && pack.tokens[which];
+        if (!t) return;
+        var root = document.documentElement;
+        for (var j = 0; j < K.length; j++) {
+          var v = t[K[j]];
+          // 2.3.9：这份缓存来自 localStorage，被 XSS 或恶意插件写脏就会把任意字符串
+          // 塞进 CSS 变量。只放行"像颜色"的短值（长度 ≤ 64，不含 ; { } < > \ 和 url( )）。
+          if (typeof v === 'string' && v && v.length <= 64
+              && !/[;{}<>\\]/.test(v) && !/url\s*\(/i.test(v)) root.style.setProperty('--' + K[j], v);
+        }
+        root.setAttribute('data-scheme', which);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta && t.bg) meta.setAttribute('content', t.bg);
+      } catch (e) { /* 任何异常都不该挡住首屏 */ }
+    })();
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

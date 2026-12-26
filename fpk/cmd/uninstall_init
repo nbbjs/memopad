@@ -1,0 +1,23 @@
+#!/bin/bash
+# 卸载前回调（v2.0.3）
+# ------------------------------------------------------------------
+# 飞牛的卸载顺序是：点"卸载" → uninstall_init → 弹向导（wizard/uninstall）→
+# uninstall_callback → 删安装目录。
+# 所以在这一步把容器停掉，避免用户还在选"保留还是删数据"的时候，
+# 容器继续往即将被删的目录里写东西（也顺手把端口让出来）。
+set -u
+APPDIR="${TRIM_APPDEST:-/var/apps/memopad}"
+LOG="$APPDIR/install.log"
+LOG_DIR="$(dirname "$LOG")"
+log () {
+  [ -d "$LOG_DIR" ] || return 0
+  printf '[%s] uninstall_init %s\n' "$(date '+%F %T')" "$*" 2>/dev/null >> "$LOG" || true
+}
+
+COMPOSE="$APPDIR/docker/docker-compose.yaml"
+log "卸载开始，停止容器"
+if [ -f "$COMPOSE" ]; then
+    docker compose -p memopad -f "$COMPOSE" down >>"$LOG" 2>&1 || true
+fi
+docker stop memopad >/dev/null 2>&1 || true
+exit 0

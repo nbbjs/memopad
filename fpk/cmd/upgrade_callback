@@ -1,0 +1,93 @@
+#!/bin/bash
+APP_DEST="${TRIM_APPDEST:-/var/apps/memopad}"
+VER="2.3.11"
+LOG="$APP_DEST/install.log"
+mkdir -p "$APP_DEST" 2>/dev/null || true
+log () { echo "[$(date '+%F %T')] $*" >> "$LOG" 2>/dev/null; }
+
+# 镜像可能存在的位置：解压后的 app 目录、旧的 /var/apps、fpk 解包临时目录
+IMG=""
+for c in \
+  "$APP_DEST/docker/memopad-${VER}-image.tar.gz" \
+  "/var/apps/memopad/docker/memopad-${VER}-image.tar.gz" \
+  "$(dirname "$0")/../docker/memopad-${VER}-image.tar.gz"; do
+  [ -f "$c" ] && IMG="$c" && break
+done
+if [ -z "$IMG" ]; then
+  # 只在自己附近找，绝不 find /vol* —— 存储池几十万文件，这一句能把安装卡到超时
+  IMG=$(timeout 8 find "$APP_DEST" "$(dirname "$0")/.." "/var/apps/memopad" -maxdepth 4 \
+        -name "memopad-${VER}-image.tar.gz" 2>/dev/null | head -1)
+fi
+
+# ★ v0.22 修正：飞牛的 install_init 跑在**解压 app.tgz 之前**。
+#   所以镜像此刻还躺在 $(dirname $0)/app.tgz 里，上面四个候选路径都不可能命中，
+#   脚本会 log "未找到镜像" 然后 exit 0 跳过 load，
+#   接下来 compose 阶段按 image: memopad:<ver> + pull_policy: never 起容器 → 找不到镜像 → 回滚。
+#   （0.21.0 在真机上就是这么失败的：shebang 已经全对，纯粹是镜像还没解出来。）
+#   这里直接从 app.tgz 里单独抽这一个文件出来，路径确定、不依赖 find。
+if [ -z "$IMG" ]; then
+  # 注意路径层级：飞牛执行的是 <应用根>/cmd/install_init，
+  # 所以 app.tgz 在 $(dirname $0)/.. 而不是 $(dirname $0)。两个都试，免得再踩一次。
+  PKG_APP=""
+  for c in "$(dirname "$0")/../app.tgz" "$(dirname "$0")/app.tgz" "$APP_DEST/app.tgz"; do
+    [ -f "$c" ] && PKG_APP="$c" && break
+  done
+  if [ -n "$PKG_APP" ]; then
+    log "app.tgz 位置: $PKG_APP"
+    TMPD=$(mktemp -d 2>/dev/null || echo "/tmp/memopad-extract-$$")
+    if tar -xzf "$PKG_APP" -C "$TMPD" "docker/memopad-${VER}-image.tar.gz" 2>/dev/null; then
+      IMG="$TMPD/docker/memopad-${VER}-image.tar.gz"
+      log "镜像从 app.tgz 中抽出: $IMG"
+    else
+      log "app.tgz 里没有 docker/memopad-${VER}-image.tar.gz（打包漏了？）"
+      rm -rf "$TMPD" 2>/dev/null || true
+      TMPD=""
+    fi
+  else
+    log "没找到 app.tgz（在 $(dirname "$0")/.. 和 $APP_DEST 下都没有）"
+  fi
+fi
+
+if [ -z "$IMG" ]; then
+  log "未找到镜像文件（memopad-${VER}-image.tar.gz），本阶段跳过 load"
+  exit 0
+fi
+log "镜像: $IMG"
+
+# 包里这个镜像的真实 ID（取 manifest.json 的 Config 摘要）
+# v2.2.1：以前只判断 tag 在不在就跳过 load。重新发同一个版本号时（2.2.0 覆盖 2.2.0），
+# 本地可能躺着一个**同名但内容完全不同**的镜像，于是直接被跳过、跑的还是旧代码，
+# 而且日志里只有一句"镜像已在本地，跳过 load"，看起来一切正常 —— 排查了一晚上。
+# 镜像 ID 就是 config 文件的 sha256。这样新旧两种 docker save 格式都认
+# （我们的镜像写 "config.json"，官方 docker save 写 "blobs/sha256/xxx"）。
+pkg_image_id () {
+  local path id
+  path=$(tar -xOf "$IMG" manifest.json 2>/dev/null \
+         | grep -o '"Config": *"[^"]*"' | head -1 \
+         | sed 's/.*"Config": *"\([^"]*\)".*/\1/')
+  [ -n "$path" ] || return 0
+  id=$(tar -xOf "$IMG" "$path" 2>/dev/null | sha256sum | awk '{print $1}')
+  [ -n "$id" ] && echo "sha256:$id"
+}
+
+LOCAL_ID=$(docker image inspect "memopad:${VER}" --format '{{.Id}}' 2>/dev/null)
+PKG_ID=$(pkg_image_id)
+log "本地镜像: ${LOCAL_ID:-无}"
+log "包内镜像: ${PKG_ID:-读不出}"
+
+if [ -n "$LOCAL_ID" ] && [ -n "$PKG_ID" ] && [ "$LOCAL_ID" = "$PKG_ID" ]; then
+  log "镜像已在本地且内容一致，跳过 load"
+else
+  # 取不到包内 ID 时也走 load：多花二十几秒，比跑到旧代码上强
+  OUT=$(docker load -i "$IMG" 2>&1)
+  if docker image inspect "memopad:${VER}" >/dev/null 2>&1; then
+    log "load 成功: $OUT"
+    # load 完才清容器：万一 load 失败，现有容器还能继续跑
+    docker rm -f memopad >/dev/null 2>&1 || true
+  else
+    log "load 失败: $OUT"
+  fi
+fi
+# 从 app.tgz 抽出来的临时文件 load 完就没用了，47MB 不该留在 /tmp
+[ -n "${TMPD:-}" ] && rm -rf "$TMPD" 2>/dev/null || true
+exit 0

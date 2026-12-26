@@ -1,0 +1,162 @@
+/* 布局：顶栏 / 视图切换 / 便签墙（v2.0 从 app.css 拆出） */
+/* ============ 顶栏 ============ */
+.topbar {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 20;
+}
+
+.brand { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.brand-dot { width: 12px; height: 12px; border-radius: var(--radius-xs); background: var(--accent); }
+.brand-name { font-weight: 700; letter-spacing: .2px; }
+
+.search {
+  flex: 1; display: flex; align-items: center; gap: 8px;
+  max-width: 520px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+}
+.search { min-width: 0; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; }
+
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.icon-btn {
+  display: grid; place-items: center;
+  width: 36px; height: 36px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--muted);
+}
+.icon-btn:hover { color: var(--text); }
+
+/* v2.2.3：全站"头部行"的关闭/操作按钮统一成一套 —— 无边框、强调色、比原来大 2px。
+   起因是编辑页那两个方框（分享 / ✕）压在标题右边太重，用户要求所有 ✕ 和同一行的按钮
+   都按这个规矩来，保持风格统一。凡是弹层/面板头部右上角那个按钮都挂 .head-act。 */
+.head-act {
+  width: 40px; height: 40px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--accent);
+  font-size: 20px; line-height: 1; border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background .15s;
+}
+.head-act svg { width: 20px; height: 20px; }
+.head-act:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.head-act:active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.primary-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 14px; border: 0; border-radius: var(--radius);
+  background: var(--accent); color: var(--accent-fg); font-weight: 600; font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.primary-btn:hover { filter: brightness(1.06); }
+
+/* ============ 视图切换 ============ */
+.tabs { display: flex; align-items: center; gap: 6px; padding: 12px 20px 4px; }
+.tab {
+  padding: 6px 12px; border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--muted); font-size: 14px;
+}
+.tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+/* v2.1：.tabs-spacer 和 .lang-select 两条规则已删除 ——
+   语言下拉从顶栏移进设置面板（SettingsPanel 里本来就有「语言」分段，顶栏那个是重复入口），
+   分段控件用 grid 三等分，也不再需要撑满的 spacer。 */
+
+/* ============ 便签墙 ============ */
+.wall { flex: 1; overflow-y: auto; padding: 8px 20px 48px; }
+.grid {
+  column-count: 4; column-gap: 14px;
+}
+@media (max-width: 1280px) { .grid { column-count: 3; } }
+@media (max-width: 900px) { .grid { column-count: 2; } }
+@media (max-width: 640px) { .grid { column-count: 1; } }
+
+.card {
+  break-inside: avoid;
+  position: relative;
+  margin-bottom: 14px;
+  padding: 14px 14px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.card:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(16,24,40,.1); }
+/* 置顶 = 描边（v2.1：从 45% 提到 42% 但宽度加到 2px）。
+   为什么不用 1.5px：Chrome 对 outline-width 的小数会取整，1.5 实测算出 1px，
+   在淡底卡上和普通卡的 1px 灰边视觉强度几乎一样，等于没标出"置顶"。 */
+.card.pinned { outline: 2px solid color-mix(in srgb, var(--accent) 42%, transparent); }
+
+/* v2.1：便签配色 = 整卡淡底，但**带图卡不上底**。
+   图片把卡片顶部整块占满，正文区再铺一层粉/蓝，视觉上像图没铺满漏了底色；
+   而且照片本身颜色就杂，再叠一层会把照片压灰。所以只给无图卡上色。 */
+.card.color-yellow:not(.has-media) { background: var(--card-yellow); }
+.card.color-green:not(.has-media)  { background: var(--card-green); }
+.card.color-blue:not(.has-media)   { background: var(--card-blue); }
+.card.color-pink:not(.has-media)   { background: var(--card-pink); }
+.card.color-purple:not(.has-media) { background: var(--card-purple); }
+.card.color-orange:not(.has-media) { background: var(--card-orange); }
+
+/* 置顶小旗（v2.1）：裸图标 → 暖色淡底圆钮。
+   为什么换色：整套界面只有一个彩色（墨绿=主操作），图钉再用绿会抢同一层语义。
+   为什么用 --warn/--warn-soft 而不是应用图标里那个橙 #FF6B4A：
+   ① token 体系要三处一致（themes/*.json + app.css + theme.ts），为一个 13px 图钉新增
+      token 不值；② warn 这对色已经自带暗色版本，写死橙色在暗色主题下会刺眼。
+   为什么加底：裸的 13px 图钉压在淡底卡上，很容易被读成一个标点符号。 */
+.card-title { margin: 0 0 6px; font-size: 16px; font-weight: 650; line-height: 1.4; word-break: break-word; }
+.card-text {
+  margin: 0; font-size: 13px; line-height: 1.65; color: color-mix(in srgb, var(--text) 78%, transparent);
+  white-space: pre-wrap; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden;
+}
+.badge { font-size: 12px; padding: 2px 7px; border-radius: var(--radius-full); background: var(--hover); color: var(--muted); }
+
+.card-foot {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 10px; padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 80%, transparent);
+  min-height: 26px;
+  flex-wrap: wrap; /* 卡片窄时让操作行换行，别把"删除"挤到卡片外面去 */
+}
+.card-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* v2.3.5：卡片内的行内操作区（.card-actions / .swatches 容器）已随抽屉改造删除。
+   .mini 保留 —— 它不是死类，插件页（文件柜/目标/导入等）仍用它做小按钮，
+   插件的样式只补了尺寸 !important，基础外观依赖这里。 */
+
+.mini {
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 12px; padding: 3px 6px; border-radius: var(--radius-sm);
+  /* 卡片一窄，"复制内容"就被挤成"复制/内容"两行，很难看 —— 必须挡住 */
+  white-space: nowrap;
+}
+.mini:hover { background: var(--hover); color: var(--text); }
+.mini.danger:hover { color: var(--danger); }
+
+.swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); }
+/* 选中态（v1.8）：用外侧描边而不是改尺寸，避免 hover 时一排色点跟着抖 */
+.swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--text-2); }
+/*
+ * 色点（选便签颜色的小圆点）故意用固定亮色，不跟主题 token：
+ * 它的语义是"这颗点代表黄色/绿色"，深色模式里如果也变成深色块就彻底分不出来了。
+ * 同理亮色模式下 card-* 太淡，作为色点没有辨识度。
+ */
+.sw-default { background: #ffffff; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sw-yellow { background: #ffe27a; }
+.sw-green { background: #a8e6bd; }
+.sw-blue { background: #a9cdfb; }
+.sw-pink { background: #fbb6ce; }
+.sw-purple { background: #cdb8f7; }
+.sw-orange { background: #ffc49b; }
+
+.empty { padding: 80px 0; text-align: center; color: var(--muted); font-size: 14px; }
+

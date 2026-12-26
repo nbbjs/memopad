@@ -1,0 +1,7 @@
+{
+    "defaults": {
+        "run-as": "root"
+    },
+    "username": "docker-memopad",
+    "groupname": "docker-memopad"
+}

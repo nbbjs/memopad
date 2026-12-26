@@ -1,0 +1,35 @@
+{
+  "id": "blue",
+  "name": "冷蓝",
+  "_note": "主色取自 #4990FB 同色相（217°）压深一档：#4990FB 对白字只有 3.15:1，当链接/标签字读不清，压到 #2563EB 才是 5.17:1。只写这 12 个 token，其余 29 个（正文色、卡片七色、圆角、阴影）回落到 app.css:root 的默认值。accent-fg / accent-soft / focus-ring / hover 也可以不写，由 theme.ts 的 deriveTokens 从 accent 推出来，这里写全是为了让 check-contrast.mjs 能验到。",
+  "tokens": {
+    "light": {
+      "bg": "#f6f8fb",
+      "surface": "#ffffff",
+      "surface-2": "#fbfcfe",
+      "muted": "#5a6272",
+      "placeholder": "#8b93a2",
+      "line": "#e3e7ee",
+      "line-strong": "#cfd6e2",
+      "accent": "#2563EB",
+      "accent-fg": "#ffffff",
+      "accent-soft": "#f1f5fe",
+      "focus-ring": "#2563EB",
+      "hover": "rgba(37, 99, 235, 0.06)"
+    },
+    "dark": {
+      "bg": "#10141c",
+      "surface": "#171c26",
+      "surface-2": "#1d232e",
+      "muted": "#9aa3b2",
+      "placeholder": "#6d7686",
+      "line": "#262c38",
+      "line-strong": "#37404e",
+      "accent": "#7FB2FD",
+      "accent-fg": "#0b0f14",
+      "accent-soft": "#182334",
+      "focus-ring": "#9AC4FE",
+      "hover": "rgba(255, 255, 255, 0.06)"
+    }
+  }
+}

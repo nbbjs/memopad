@@ -1,0 +1,539 @@
+/* 功能：登录 / 恢复 / 离线 / 快速捕捉（v2.0 从 app.css 拆出） */
+/* ============ 标签（v0.5） ============ */
+.tagbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 20px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tagbar::-webkit-scrollbar { display: none; }
+
+.tag-chip {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.tag-chip:hover { color: var(--text); }
+.tag-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.tag-count { font-size: 12px; opacity: .7; }
+
+.tag-clear { color: var(--accent); border-color: var(--accent); }
+
+.tag-editor {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tag-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px 2px 10px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+}
+.tag-pill button {
+  border: 0; background: transparent; color: inherit; padding: 0 2px; line-height: 1; opacity: .7;
+}
+.tag-pill button:hover { opacity: 1; }
+.tag-input {
+  flex: 1 1 120px; min-width: 120px;
+  border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13px;
+}
+.card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.card-tag { font-size: 12px; color: var(--accent); opacity: .85; }
+
+/* ---------- v0.6 设置页：标签管理 ---------- */
+.tag-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tag-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.tag-row-name { font-size: 13px; font-weight: 600; }
+.tag-row-count { font-size: 12px; color: var(--muted); min-width: 20px; }
+.tag-row-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* 危险按钮的唯一定义在上面 §install-msg 之后，这里不再重复（重复会互相覆盖） */
+.mini-select {
+  height: 24px; font-size: 12px; border-radius: var(--radius-sm);
+  /* v2.2.3：下拉框也是输入控件，跟输入框同一套强调色边框（原来是一条灰线） */
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: var(--surface); color: var(--text); padding: 0 4px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.mini-select:focus-within, .mini-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+.mini-btn:disabled, .mini-select:disabled { opacity: .5; cursor: default; }
+
+/* 暗色下别让白色小控件刺眼 */
+
+/* ---------- v0.7 标签颜色 ---------- */
+.tag-chip.tag-tinted { border-color: currentColor; }
+.tag-yellow { color: var(--tag-yellow); }
+.tag-green  { color: var(--tag-green); }
+.tag-blue   { color: var(--tag-blue); }
+.tag-pink   { color: var(--tag-pink); }
+.tag-purple { color: var(--tag-purple); }
+.tag-chip.tag-tinted .tag-count { opacity: .7; }
+/* 选中态盖掉颜色，避免"选中后看不出选没选" */
+.tag-chip.tag-tinted.active { color: var(--accent-fg); }
+
+/* ---------- v0.7 撤销条 ---------- */
+.undo-bar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; gap: 8px;
+  margin: 12px 16px 0; padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.undo-bar span { flex: 1; }
+
+/* ---------- v0.7 高级功能 ---------- */
+.flag-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.flag-row {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.flag-meta { flex: 1; min-width: 0; }
+.flag-title { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* ---------- 登录页（v2.3.0 重做） ---------- */
+.auth-page {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: var(--bg);
+}
+.auth-wrap { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 18px; }
+
+/* 品牌区不放在卡里：卡只装表单，视线更集中 */
+.auth-brand { display: flex; align-items: center; gap: 12px; padding-left: 2px; }
+.auth-logo {
+  width: 48px; height: 48px; border-radius: 13px; flex: 0 0 auto;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.auth-brand-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.auth-brand-text strong { font-size: 19px; font-weight: 650; letter-spacing: -.01em; color: var(--text); }
+.auth-brand-text span { font-size: 12px; color: var(--muted); }
+
+.auth-card {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 20px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 登录 / 注册 分段器：两格等宽，选中态用极淡强调色，不用实心块抢主按钮 */
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+  padding: 3px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.auth-tabs button {
+  height: 32px; border: 0; border-radius: 9px; background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.auth-tabs button.on {
+  background: var(--surface); color: var(--accent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.auth-head { display: flex; flex-direction: column; gap: 5px; }
+.auth-head h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.auth-head p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+
+.auth-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.auth-field > span { padding-left: 1px; }
+.auth-field input {
+  width: 100%; height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: 15px;
+}
+.auth-field input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+/* 口令框：眼睛按钮绝对定位在右边，输入框自身留出 40px 内边距 */
+.auth-pw { position: relative; }
+.auth-pw input { padding-right: 42px; }
+.auth-eye {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border: 0; border-radius: 9px;
+  background: transparent; font-size: 15px; line-height: 1; cursor: pointer; opacity: .75;
+}
+.auth-eye:hover { background: var(--surface-2); opacity: 1; }
+
+.auth-error {
+  margin: 0; padding: 9px 11px; border-radius: 10px; font-size: 12.5px; line-height: 1.5;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 26%, transparent);
+}
+
+.auth-submit { height: 44px; justify-content: center; border-radius: 12px; font-size: 15px; }
+.auth-submit:disabled { opacity: .6; }
+.auth-foot { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); text-align: center; }
+
+.auth-lang {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12px; color: var(--muted);
+}
+.auth-lang button {
+  border: 0; background: transparent; padding: 4px 2px;
+  font-size: 12px; color: var(--muted); cursor: pointer;
+}
+.auth-lang button.on { color: var(--accent); font-weight: 600; }
+
+/* v0.10 站点分享表单：尽量用现有视觉语言，只补几个必要的块 */
+.site-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font-size: 13px; padding: 4px 10px; border-radius: var(--radius-full); cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: inherit;
+}
+.chip:hover { border-color: var(--accent); }
+.chip-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.site-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mini-input {
+  flex: 1; min-width: 120px; padding: 6px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: transparent; color: inherit; font-size: 13px; outline: none;
+}
+.mini-input:focus { border-color: var(--accent); }
+
+/* v0.12 大纲面板：贴着正文顶部，不抢编辑区 */
+.outline-panel {
+  position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 8px 10px;
+  background: var(--surface-2); border-radius: var(--radius);
+  max-height: 40vh; overflow: auto;
+}
+.outline-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.outline-item {
+  display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
+  padding: 3px 4px; border-radius: var(--radius-sm); color: inherit; font-size: 13px; line-height: 1.5;
+}
+.outline-item:hover { background: var(--hover); }
+.outline-item.level-3 { padding-left: 18px; font-size: 13px; opacity: .82; }
+.outline-empty { font-size: 12px; color: var(--muted); }
+
+/* 双链（v0.14）：正文里的 [[标题]] 渲染成"可以点的引用" */
+.wiki-link {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: var(--radius-xs);
+  padding: 0 2px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.wiki-link:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* 反链/出链面板：只在有内容时出现，平时不占地方 */
+.links-panel {
+  border-top: 1px solid var(--line);
+  padding: 10px 14px 14px;
+  max-height: 32vh;
+  overflow: auto;
+  flex: 0 0 auto;
+}
+.links-group + .links-group { margin-top: 10px; }
+.links-head {
+  font-size: 12px;
+  opacity: .65;
+  margin-bottom: 6px;
+}
+.links-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 5px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.links-item:hover { background: var(--hover); }
+
+/* 远端备份（v0.15） */
+.remote-box { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.remote-box h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.remote-box .tag-input { margin-bottom: 8px; width: 100%; box-sizing: border-box; }
+
+/* 标题折叠（v0.16） */
+.fold-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  user-select: none;
+  opacity: .55;
+  transition: opacity .12s, background .12s;
+}
+.fold-btn:hover { opacity: 1; background: var(--hover); }
+.editor-body .folded { display: none !important; }
+
+/* 长文懒加载（v0.16）：浏览器自己跳过屏外块的布局与绘制 */
+.editor-body.lazy-render > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+
+/* 搜索高亮（v0.18.0） */
+.card-title .hl,
+.card-text .hl {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+  border-radius: var(--radius-xs);
+  padding: 0 1px;
+}
+
+
+/* 表格（v0.19） */
+.editor-body table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 12px 0;
+  overflow: hidden;
+}
+.editor-body th,
+.editor-body td {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding: 6px 8px;
+  vertical-align: top;
+  position: relative;
+  min-width: 40px;
+}
+.editor-body th { background: color-mix(in srgb, currentColor 6%, transparent); font-weight: 600; text-align: left; }
+.editor-body .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
+}
+.editor-body .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.editor-body .tableWrapper { overflow-x: auto; }
+
+/* 插件设置与日志（v0.20） */
+.plugin-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.plugin-setting .ps-label { min-width: 110px; opacity: .85; }
+.plugin-setting input[type="text"],
+.plugin-setting input[type="number"],
+.plugin-setting input[type="password"],
+.plugin-setting select {
+  flex: 1;
+  min-width: 120px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+}
+.plugin-setting .ps-hint { flex-basis: 100%; opacity: .6; font-size: 12px; }
+.plugin-logs {
+  margin: 8px 0 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.plog { display: flex; gap: 8px; padding: 2px 0; line-height: 1.5; }
+.plog time { opacity: .5; flex: none; }
+.plog-warn { color: var(--warn); }
+.plog-error { color: var(--danger); }
+
+/* ---- 恢复备份（v0.21）----
+   这是个危险操作区，所以视觉上要"和别的不一样"：
+   预览卡片用虚线边框，确认按钮用 danger 色，事实列表用等宽数字方便眼睛对齐。 */
+.restore-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.restore-box h4 { margin: 0 0 6px; font-size: 13px; }
+.restore-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: rgba(255, 245, 245, 0.5);
+}
+.restore-preview h5 { margin: 0 0 6px; font-size: 12px; opacity: 0.75; font-weight: 600; }
+.restore-facts { margin: 0 0 8px; padding-left: 16px; font-size: 13px; line-height: 1.8; }
+.restore-facts b { font-variant-numeric: tabular-nums; }
+.restore-modes { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 10px; font-size: 13px; }
+.restore-modes label { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; }
+.hint.warn { color: var(--warn); }
+
+/* 恢复历史（v0.22）：一行一次，失败那次标红，眼睛能快速扫到 */
+.restore-history {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  font-size: 12px;
+  line-height: 1.9;
+  font-variant-numeric: tabular-nums;
+}
+.restore-history li.bad { color: var(--danger); }
+
+/* ---- 离线提示条（v0.23）----
+   只在"离线或有待同步"时出现；用琥珀色而不是红色：这不是错误，是一种状态。 */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px auto 0;
+  max-width: 1200px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-size: 13px;
+}
+.offline-bar .ob-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.offline-bar .ob-tip { opacity: 0.8; }
+.offline-bar .mini-btn { margin-left: auto; }
+
+/* ---- 快速捕捉（v0.23）----
+   桌面不显示：有鼠标的环境里，底部常驻条只是挡住了列表最后一张卡片。 */
+.quick-capture {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  /* v2.2.3：原来这一条是个"卡片"——整块 surface 底 + 上边框 + 投影，占掉 60px 实心高度。
+     现在只保留一层从底部淡出的渐变（完全透明的话，滚动的便签文字会和输入框叠在一起），
+     去掉边框、投影和模糊，整体贴到屏幕最底，看着就是"列表自然结束在一个输入行上"。 */
+  background: linear-gradient(
+    to top,
+    var(--surface) 62%,
+    color-mix(in srgb, var(--surface) 0%, transparent)
+  );
+  border-top: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.qc-row { display: flex; gap: 6px; align-items: center; }
+.qc-input {
+  flex: 1;
+  min-width: 0;
+  /* v2.2.3：外层"卡片"去掉了，输入框自己反而要有框 —— 边框和强调色由 plugins.css 的
+     全局输入规则给（accent 40%），这里只管形状和内边距，别把 border 写回 0 */
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 16px; /* iOS 上 <16px 的输入框聚焦会强制放大整页，这里必须给够 */
+  background: var(--surface);
+  color: inherit;
+}
+.qc-input::placeholder { color: var(--muted); }
+/* v2.1：从 44×40 的深绿实心块 + 白字"记"改成线条圆钮 + 上箭头。
+   为什么改：在一屏灰白里那颗实心块是画面最重的黑点，浅绿底时还被误读成"禁用态"；
+   而且"记"是个生造的单字动词，远不如箭头一眼明白。
+   现在全站没有实心色块了：主操作一律靠"只有它是绿色"来立主次（顶栏 ＋ 同理）。 */
+.qc-send {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  transition: border-color .15s, background .15s;
+}
+.qc-send:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-color: var(--accent);
+}
+.qc-send:disabled { opacity: 0.4; }
+.qc-send svg { display: block; }
+.qc-hint {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+/* 只有窄屏（手机/窄窗口）才让快速捕捉出现，并给列表留出底部空间 */
+@media (min-width: 641px) {
+  .quick-capture { display: none; }
+}
+@media (max-width: 640px) {
+  body { padding-bottom: 68px; }
+}
+
+/* 列表加载失败（v0.23）：离线打开时最容易看到这条，文案要说清"不是你数据丢了" */
+.load-error {
+  margin: 10px auto 0;
+  max-width: 1200px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* v0.24：分页哨兵 + 到底提示 */
+.load-more {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 18px 0 28px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.load-more.end { padding: 14px 0 22px; opacity: .65; }
+

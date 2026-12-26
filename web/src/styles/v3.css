@@ -1,0 +1,706 @@
+/*
+ * 视觉 3.0：列表语言（v2.2.5）
+ * ------------------------------------------------------------------
+ * 依据 UI-预览/便签风格预览.html（用户验收版）落地。和 v2.css 一样只做覆盖，
+ * 加载顺序必须在最后（main.tsx 里 import 在 v2.css 之后）。
+ *
+ * 这一版换掉的是"卡片的语法"，不是配色：
+ *   2.x：彩底卡片 + 分隔线 + 通栏大图，像一面"照片墙"，一屏 2.5 张。
+ *   3.0：白底卡片 + 标题前 6px 分类色点 + 三行结构 + 76px 侧缩略图，
+ *        像一份"列表"，一屏 4~5 条，扫描成本更低（借鉴教务工作台的列表语言）。
+ *        彩度全部让给分类色点和图片，外壳只剩中性灰。
+ *
+ * 统一规格（改任何一处都要一起改，别单拎一个组件调）：
+ *   容器圆角 18（卡片）
+ *   控件圆角 999 全胶囊（搜索框 / 页签 / 状态胶囊 / 底部输入条 / 圆形按钮）
+ *   媒体圆角 12（缩略图）
+ *   控件高度：搜索 44 / 底部输入条 44（同规格）/ 页签 32 / 图标按钮 44
+ *   横向留白 12（顶栏、页签行、列表、底部条一致）
+ *   字号四档：标题 16 / 输入 16（iOS 低于 16 会放大，不能更小）/ 正文 13 / 元信息 12
+ */
+
+/* ============ A. 外壳：弥散光 ============ */
+/* 画在 .app 上而不是 body::before：
+   .app 自己就是 100vh 的容器、内部 .wall 滚动，背景天然不跟着滚，
+   不用 fixed 定位，也不会被弹层的 z-index 链碰到。 */
+.app {
+  background-image:
+    radial-gradient(120% 44% at 2% -10%, color-mix(in srgb, var(--accent) 21%, transparent), transparent 62%),
+    radial-gradient(86% 36% at 102% -6%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 58%),
+    radial-gradient(120% 32% at 50% 108%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%);
+  background-repeat: no-repeat;
+}
+html[data-scheme="dark"] .app {
+  background-image:
+    radial-gradient(120% 44% at 2% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
+    radial-gradient(86% 36% at 102% -6%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%);
+}
+
+/* ============ B. 顶栏：玻璃浮层 ============ */
+.topbar {
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+/* 搜索框：全胶囊 + 1.5px 强调色框（2.2.3 那版是 1px 淡框、手机上还去掉了底色，
+   现在恢复成"有实体的一格"，因为列表变白底了，输入区必须能被一眼识别出来） */
+.search {
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  transition: box-shadow .15s, border-color .15s, background .15s;
+}
+.search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; gap: 8px; }
+  .topbar .search {
+    height: 44px;
+    padding: 0 14px;
+    gap: 8px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    box-shadow: 0 2px 12px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .topbar .search:focus-within { background: var(--surface); }
+  .search input { height: 42px; font-size: 16px; }   /* <16px 时 iOS 聚焦会放大整页 */
+}
+
+/* ============ C. 页签：中性灰药丸 ============ */
+/* 手机上原来是"一条等宽分段控件"（外框 + 三等分）。改成三个独立胶囊：
+   分段控件的边框本身是一条横贯屏幕的线，和卡片的左边缘对不齐；
+   改成胶囊后，页签的圆角、高度、留白和搜索框是同一套语言。 */
+.tabs {
+  padding: 10px 20px 0;   /* 桌面留白跟 .wall 的 20 对齐，页签左边缘才能和卡片左边成一条线 */
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.tab {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+.tab.active {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-scheme="dark"] .tab.active {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+@media (max-width: 640px) {
+  .tabs {
+    display: flex;
+    grid-template-columns: none;
+    gap: 8px;
+    margin: 8px 12px 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .tabs .tab {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .tabs .tab.active {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  html[data-scheme="dark"] .tabs .tab.active {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+
+/* ============ D. 卡片 ============ */
+.card {
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, .04),
+    0 8px 20px -12px rgba(16, 24, 40, .16);
+  margin-bottom: 10px;
+  transition: box-shadow .15s, border-color .15s;
+}
+/* hover 不用 transform：卡片里 portal 出去的灯箱会跟着"相对卡片定位"（踩过） */
+.card:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--line) 85%, transparent);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, .05),
+    0 14px 30px -14px rgba(16, 24, 40, .22);
+}
+html[data-scheme="dark"] .card {
+  border-color: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: none;
+}
+html[data-scheme="dark"] .card:hover {
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: none;
+}
+
+/* 分类色不再整卡淡底：底一律白，颜色只走标题前的 6px 圆点。
+   带图卡本来就不加底，这条把不带图的也统一过来（原来 6 条 pastel 规则在这里失效）。 */
+.card.color-yellow:not(.has-media),
+.card.color-green:not(.has-media),
+.card.color-blue:not(.has-media),
+.card.color-pink:not(.has-media),
+.card.color-purple:not(.has-media),
+.card.color-orange:not(.has-media) {
+  background: var(--surface);
+}
+
+/* 主体：左文右图 */
+.card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 0;
+}
+.card-body {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+/* 标题行：色点 + 标题 + 状态胶囊，同一条基线上 */
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.card-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+.card-dot.c-yellow { background: #d99b2b; }
+.card-dot.c-green  { background: #0f9d8a; }
+.card-dot.c-blue   { background: #2563eb; }
+.card-dot.c-pink   { background: #db5a86; }
+.card-dot.c-purple { background: #7c5cf0; }
+.card-dot.c-orange { background: #e0813a; }
+html[data-scheme="dark"] .card-dot.c-yellow { background: #e8b155; }
+html[data-scheme="dark"] .card-dot.c-green  { background: #2dd4bf; }
+html[data-scheme="dark"] .card-dot.c-blue   { background: #5b8cff; }
+html[data-scheme="dark"] .card-dot.c-pink   { background: #f08aa8; }
+html[data-scheme="dark"] .card-dot.c-purple { background: #a78bfa; }
+html[data-scheme="dark"] .card-dot.c-orange { background: #f0a868; }
+
+.card-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: .1px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 状态胶囊：22 高、12 号字，挂在标题后，不额外占一行 */
+.card-pill {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  background: color-mix(in srgb, var(--surface-2) 100%, transparent);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.card-pill.pin {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+/* 摘要：从 6 行收到 2 行 —— 列表化的前提是每张卡等高，长文靠点进去看 */
+.card-text {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-tags { margin-top: 8px; gap: 6px; }
+.card-tag {
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--muted);
+}
+
+/* 脚：时间 + ⋯。去掉那条 border-top —— 卡片已经靠留白分区，
+   再来一条横线会把 3 行卡切成"两段式"，反而比 2.x 更碎 */
+.card-foot {
+  margin: 0;
+  padding: 10px 16px 12px;
+  border-top: 0;
+}
+.card-time { font-size: 12px; color: color-mix(in srgb, var(--text) 46%, transparent); }
+/* 唯一的 ⋯ 定义（v2.3.5）。三点要求：
+   1) 桌面也要显示 —— 操作改成抽屉后，桌面再没有 hover 展开的行内按钮了，
+      藏掉它就等于桌面端无法操作便签；
+   2) 手机 44 宽（拇指下限），桌面 32 就够；
+   3) 视觉重量压到最低：它是图标不是按钮，只在 hover/按下给一层很淡的底。 */
+.card-ops-toggle {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.card-ops-toggle:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.card-ops-toggle:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
+@media (max-width: 640px) {
+  .card-ops-toggle { width: 44px; height: 40px; }
+}
+
+/* ============ E. 缩略图（带图卡） ============ */
+/* 2.x 是通栏大图网格（640px 高能吃掉半屏），3.0 收成 76×76 侧缩略图：
+   带图只是"这条有图"的信号，看图要点进去（点缩略图仍然直接开灯箱）。 */
+.card-thumb {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  cursor: zoom-in;
+}
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.card-thumb-more {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(17, 24, 39, .62);
+  backdrop-filter: blur(4px);
+}
+
+/* 灯箱内的左右翻页 */
+.lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  backdrop-filter: blur(8px);
+}
+.lb-nav.prev { left: 12px; }
+.lb-nav.next { right: 12px; }
+
+/* ============ F. 底部随手记：玻璃胶囊 ============ */
+/* 和搜索框完全同规格（44 高 / 999 圆角 / 1.5px 强调色 / 同一层玻璃），
+   一上一下互为镜像 —— 这是"组件风格统一"最容易被看出来的一处。 */
+.quick-capture {
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--bg) 34%, transparent);
+  backdrop-filter: none;
+}
+.qc-row {
+  gap: 0;
+  height: 44px;
+  padding: 0 5px 0 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 8px 24px -12px rgba(16, 24, 40, .28);
+}
+/* 必须 !important：plugins.css:195 那条全局输入框描边本身就是 !important，
+   而底部这一格是"框画在外层胶囊上"，里面的 input 不能再画一圈
+   （跟 .search input 同一处理，否则胶囊里会套出一个小方框）。 */
+.quick-capture .qc-input,
+.quick-capture .qc-input:focus {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  height: 42px;
+  font-size: 16px;
+}
+.qc-send {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+}
+.qc-send:not(:disabled):hover {
+  background: var(--accent);
+  border-color: transparent;
+  filter: brightness(1.06);
+}
+.qc-hint {
+  margin: 0 0 8px 4px;
+  font-size: 12px;
+}
+
+/* 列表底部要给玻璃条留出空间（原来 68 是给 60 高的实心条留的） */
+@media (max-width: 640px) {
+  body { padding-bottom: 76px; }
+  .wall { padding: 4px 12px 24px; }
+  .grid { column-gap: 10px; }
+}
+
+/* ============ G. 置顶卡：去掉描边，改用一点光 ============ */
+.card.pinned {
+  outline: 0;
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, .04),
+    0 8px 20px -12px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* ============ H. 视图返回条（v2.2.6） ============ */
+/* 首页那行页签删掉以后，归档/回收站只有从「扩展」里进得去。
+   所以只要不在"全部"里，就得在列表上方留一条能看见、能点回去的带子。 */
+.view-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 0;
+}
+@media (min-width: 641px) {
+  .view-bar { padding: 10px 20px 0; }   /* 桌面跟 .wall 的 20 对齐 */
+}
+.view-pill {
+  height: 32px;
+  padding: 0 13px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+html[data-scheme="dark"] .view-pill {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.view-pill:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.view-title { font-size: 13px; color: var(--muted); }
+
+/* ============ I. 手机上不显示顶栏 ＋（v2.2.6） ============ */
+/* 底部那条「随手记一条」是手机上唯一的写入口，再放一个＋只会让人犹豫点哪个。
+   桌面端保留：那边没有底部条，去掉就真的没有新建入口了。 */
+@media (max-width: 640px) {
+  .topbar .primary-btn { display: none; }
+}
+
+/* ============ J. 设置抽屉：分组卡（v2.2.6） ============ */
+/* 原来是十来个 section 平铺，每组只有一行灰字组名，中间靠留白硬分——
+   内容一多就"糊成一片"，看不出哪几项是一伙的（用户原话：没有层次感）。
+   现在每组是一个白卡片，组名提到卡片**上方外面**（iOS 设置那种），
+   和首页的卡片同一个 18 圆角、同一条极淡描边、同一档字号。 */
+.drawer { padding: 0 12px 40px; }
+.drawer-section {
+  position: relative;
+  margin: 28px 0 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
+  border-radius: 18px;
+}
+/* 第一个分组要多留一截：它的组名是绝对定位在卡片上方的，否则会被抽屉顶部裁掉 */
+.drawer-section:first-of-type { margin-top: 34px; }
+.drawer-section > h3 {
+  position: absolute;
+  top: -21px;
+  left: 4px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--muted);
+}
+/* 组里的二级小标题（"从备份恢复""推到远端"）留在框里，字号比组名大一号 */
+.drawer-section h4 {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.drawer-section h4:first-child { margin-top: 0; }
+
+@media (min-width: 641px) {
+  .drawer { padding: 0 20px 40px; }
+}
+
+/* 抽屉底色退到页面底色，白卡才浮得起来（原来是白底白卡，只能靠描边，显得"糊"） */
+.drawer { background: var(--bg); }
+
+/* 组内成行：标签在左、控件在右，行与行一条极淡的分隔线 ——
+   原来每项各写各的 margin，堆在一起看不出"一行一项"。 */
+.drawer-section .theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.drawer-section .theme-row + .theme-row { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.drawer-section .theme-row .theme-label { flex: none; font-size: 14px; color: var(--text); }
+.drawer-section .theme-row > .seg { width: auto; }
+
+/* 说明文字统一压到 12px 灰字，跟行标题拉开主次 */
+.drawer-section p.hint,
+.drawer-section p.theme-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+/* 恢复备份那一块原本是"虚线切开"，在白卡里像被撕了一道；
+   卡内分隔改成同色系实线，危险的语义交给里面的虚线预览框去表达 */
+.drawer-section .restore-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+/* ============ K. 2.2.7 视觉收敛：别让顶栏抢走便签的注意力 ============ */
+/* 用户原话："搜索框和那一排按钮颜色太重，把注意力都抢走了，应该弱于底部随手记"。
+   原来搜索框是 1.5px accent 常亮 + 主色投影，等于在页面上画了一条最重的框。
+   现在：平时只用 line 色的 1px 细边，聚焦才亮主色（人要输入时才需要被提醒"你在这里"）。 */
+.search {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: none;
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+@media (max-width: 640px) {
+  .topbar .search { box-shadow: none; background: var(--surface); }
+}
+/* 顶栏的两个入口（扩展 / 设置）从主色降到正文色；hover 才回主色 */
+.topbar .head-act { color: var(--text-2); }
+.topbar .head-act:hover { color: var(--accent); }
+.topbar .icon-btn { color: var(--text-2); }
+
+/* 设置分组的组名用主题强调色：分组是这一页的骨架，值得比灰字更醒目一点 */
+.drawer-section > h3 { color: var(--accent); }
+
+/* 设置抽屉的 ✕：原来是一块白方块压在内容上。改成半透明磨砂圆钮 ——
+   全透明会在滚动时和下面的控件叠字，磨砂是"看不见底块但也不糊字"的那一档 */
+.drawer-x {
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(8px) saturate(1.2);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  border-radius: var(--radius-full);
+  width: 36px; height: 36px;
+  margin: 2px -16px 2px auto;
+}
+
+/* 扩展面板图标：线条 SVG 统一 20px（比 13px 的字大一圈），
+   没登记的 emoji 兜底也按这个视觉高度撑起来 */
+.ext-page .ext-svg { flex: none; color: var(--text-2); }
+.ext-page .ext-emoji { font-size: 17px; line-height: 1; flex: none; }
+.ext-action-icon .ext-svg { color: var(--accent); }
+.ext-action-icon .ext-emoji { font-size: 16px; line-height: 1; }
+
+/* ============ L. 设置里的插件区块：按钮跟着内核走（v2.2.7） ============ */
+/* 「文件柜」「标签周报」是插件自己画的设置块，按钮各写各的（.fb-btn / .mp-mini），
+   和设置页其它按钮不是一个尺寸、不是一个圆角，一眼就看出来是外来的。
+   内核在这里统一盘一道：所有插件设置块里的 button 都按内核的次按钮渲染。
+   特异性 (0,2,1) 高于插件作用域前缀（[data-plg-host] .cls = (0,2,0)），能压住。
+   主按钮/危险按钮的语义仍由插件自己的 class 决定颜色，这里只管形状尺寸。 */
+.drawer .plugin-settings-body button {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+  width: auto;
+}
+.drawer .plugin-settings-body button:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+.drawer .plugin-settings-body button:active { transform: translateY(1px); }
+
+/* 插件里 `<p style="color:#999">` 这种硬编码灰，暗色下几乎看不见。
+   设置块里的段落统一交给主题的 muted 色（内联样式只能靠 !important 压）。 */
+.drawer .plugin-settings-body p[style] { color: var(--muted) !important; font-size: 13px; }
+
+/* ================================================================
+ * M 段｜触摸与"暂无内容"（v2.2.7.1，按真机反馈修的）
+ * ----------------------------------------------------------------
+ * 「第一次点不开、第二次才行」：iOS / WKWebView 保留着 300ms 双击缩放判定，
+ * 单次 tap 后要等一会儿看是不是双击，这一等就把 click 吞了或推迟了。
+ * manipulation 只关掉双击缩放识别，pan / pinch 照旧，滚动不受影响。
+ * NoteCard 里还有一层 touchstart/touchend 的兜底，两处互为保险。
+ */
+html {
+  touch-action: manipulation;
+}
+
+/* 无标题便签：色点缩成行内小圆点挂在正文行首；正文保留原有换行，
+   否则一条分了好几行的随手记会被压成一整块连续文字 */
+.card-dot.inline {
+  display: inline-block;
+  vertical-align: 2px;
+  margin-right: 7px;
+}
+.card-text.no-title {
+  /* 没有标题撑门面，这段文字就得自己扛住视觉重量：
+     字号 +1、颜色提到正文档，否则一屏全是小灰字，比"暂无内容"还难看 */
+  white-space: pre-line;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--text) 88%, transparent);
+  /* pre-line 会让 -webkit-box 的行数收敛失效，改用高度兜住（约 4 行） */
+  display: block;
+  -webkit-line-clamp: unset;
+  max-height: 5.9em;
+  overflow: hidden;
+}
+
+/* ============ F. 单条便签操作菜单（2.3.6：贴卡片的小浮层） ============
+   2.3.5 第一版是底部抽屉，用户实测"太大了"：为 4 个短按钮吃掉下半屏、
+   还压暗整页、还多一个取消按钮。现在按用户示意图改成从「⋯」旁探出的小浮层：
+   宽 168、项高 42、无标题、无取消、遮罩透明（只接"点外面关掉"）。
+   层级 96：压住卡片/底栏/插件弹层（95），低于确认弹窗（100）。 */
+.menu-mask {
+  position: fixed; inset: 0; z-index: 96;
+  background: transparent;   /* 刻意不压暗：卡片要一直看得见，否则又回到"不知道在操作哪一条" */
+}
+.card-menu {
+  position: fixed;
+  width: 152px;
+  padding: 5px 4px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  box-shadow:
+    0 1px 3px rgba(16, 24, 40, .10),
+    0 8px 22px -10px rgba(16, 24, 40, .30);
+  transform-origin: top right;
+  animation: menu-in .12s ease-out;
+  outline: none;
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(.94) }
+  to { opacity: 1; transform: scale(1) }
+}
+@media (prefers-reduced-motion: reduce) { .card-menu { animation: none } }
+
+.sheet-item {
+  appearance: none; border: 0; background: transparent;
+  width: 100%; height: 38px; padding: 0 12px;
+  display: flex; align-items: center;
+  font-size: 14px; color: var(--text); text-align: left;
+  border-radius: 8px; cursor: pointer;
+}
+.sheet-item:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.sheet-item.danger { color: var(--danger); }
+
+/* 改颜色的 7 个点：浮层里缩成 16px 一行，不再单独占一条大卡片 */
+.sheet-swatches {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 8px 8px; margin-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+.sheet-swatches .swatch { width: 15px; height: 15px; border-radius: 50%; }
+
+/* ============ G. 骨架卡对齐 3.0 卡片（v2.3.5） ============
+   以前骨架是 2.x 结构（通栏 124px 大图 + 下方四行），真卡是 76px 侧缩略图，
+   首屏加载完成时列表整体上跳近一屏 —— 骨架本来就是为了"不跳版"，结果自己不齐。 */
+.skel-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.skel-card .skel-body { flex: 1; min-width: 0; padding: 0; }
+.skel-card .skel-thumb {
+  flex: none; width: 76px; height: 76px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}

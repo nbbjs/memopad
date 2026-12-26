@@ -1,0 +1,24 @@
+{
+    ".url": {
+        "memopad.Gateway": {
+            "title": "MemoPad 便签",
+            "icon": "images/icon-{0}.png",
+            "type": "iframe",
+            "protocol": "",
+            "gatewayPrefix": "/app/memopad",
+            "gatewaySocket": "app.sock",
+            "url": "/app/memopad",
+            "allUsers": false
+        },
+        "memopad.Application": {
+            "title": "MemoPad 便签（端口 3080）",
+            "icon": "images/icon-{0}.png",
+            "type": "url",
+            "protocol": "http",
+            "port": "3000",
+            "url": "/",
+            "allUsers": false,
+            "noDisplay": true
+        }
+    }
+}

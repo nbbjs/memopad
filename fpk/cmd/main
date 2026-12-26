@@ -1,0 +1,70 @@
+#!/bin/bash
+# v0.17.3：main 不只报状态，还负责"真的把容器拉起来"。
+# 飞牛的应用中心会用 docker-project 起一次；那一层失败时（镜像没就位、变量没传进来），
+# 用户点"启动"走的就是这里，能自愈。
+APP_DEST="${TRIM_APPDEST:-/var/apps/memopad}"
+VER="2.3.11"
+IMG="$APP_DEST/docker/memopad-${VER}-image.tar.gz"
+COMPOSE="$APP_DEST/docker/docker-compose.yaml"
+LOG="$APP_DEST/install.log"
+log () { echo "[$(date '+%F %T')] main $*" >> "$LOG" 2>/dev/null; }
+
+# 镜像 ID = config 文件的 sha256（新旧两种 docker save 格式通用）
+pkg_image_id () {
+    local path id
+    path=$(tar -xOf "$IMG" manifest.json 2>/dev/null \
+           | grep -o '"Config": *"[^"]*"' | head -1 \
+           | sed 's/.*"Config": *"\([^"]*\)".*/\1/')
+    [ -n "$path" ] || return 0
+    id=$(tar -xOf "$IMG" "$path" 2>/dev/null | sha256sum | awk '{print $1}')
+    [ -n "$id" ] && echo "sha256:$id"
+}
+
+ensure_image () {
+    # v2.2.1：不能只看 tag。重新发同一版本号时本地可能躺着同名旧镜像，
+    # 跳过后跑的还是旧代码，而且日志看着完全正常。
+    local cur want
+    cur=$(docker image inspect "memopad:${VER}" --format '{{.Id}}' 2>/dev/null)
+    want=$(pkg_image_id)
+    if [ -n "$cur" ] && [ -n "$want" ] && [ "$cur" = "$want" ]; then
+        return 0
+    fi
+    [ -f "$IMG" ] || { log "缺少镜像文件 $IMG"; return 1; }
+    docker load -i "$IMG" >>"$LOG" 2>&1 || return 1
+    docker image inspect "memopad:${VER}" >/dev/null 2>&1
+}
+
+is_running () {
+    docker inspect memopad 2>/dev/null | grep -q '"Status": "running",'
+}
+
+case "$1" in
+start)
+    ensure_image || true
+    if [ -f "$COMPOSE" ]; then
+        # -p 固定项目名，避免飞牛用目录名当项目名导致容器重复
+        docker compose -p memopad -f "$COMPOSE" up -d >>"$LOG" 2>&1 || log "compose up 失败"
+    fi
+    # v2.2.0 统一网关：框架不会把 ui/config 里的 gatewayPrefix/gatewaySocket
+    # 写进 appcenter.app_service 表（社区实测），也不保证调 install_callback，
+    # 但 start 一定会被调，所以在这里补注册。
+    # 放后台：要等容器把 socket 建出来才重启 trim_http_cgi，不能卡住应用中心。
+    if [ -x "$APP_DEST/cmd/gateway_register.sh" ]; then
+        ( setsid "$APP_DEST/cmd/gateway_register.sh" >>"${TRIM_PKGVAR:-/vol1/@appdata/memopad}/gateway.log" 2>&1 & ) \
+            || log "网关注册脚本未能拉起（不影响应用启动，网关入口可能仍是 404）"
+    fi
+    exit 0
+    ;;
+stop)
+    if [ -f "$COMPOSE" ]; then
+        docker compose -p memopad -f "$COMPOSE" down >>"$LOG" 2>&1 || true
+    fi
+    exit 0
+    ;;
+status)
+    is_running && exit 0 || exit 3
+    ;;
+*)
+    exit 1
+    ;;
+esac

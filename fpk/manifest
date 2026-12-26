@@ -1,0 +1,16 @@
+appname               = memopad
+version               = 2.3.11
+display_name          = MemoPad 便签
+desc                  = 像手机自带便签一样的轻量笔记：卡片墙、富文本、任务清单、颜色标记、置顶归档回收站，支持插件扩展。安装后默认只有管理员能看到图标；要让家人一起用，请到「设置 › 应用 › MemoPad 便签」允许普通用户访问，他们打开后在登录页自助注册即可，每人一个独立便签库、互相看不见。
+platform              = x86
+source                = thirdparty
+maintainer            = nbbjs
+distributor           = nbbjs
+os_min_version        = 1.2.1200
+desktop_uidir         = ui
+desktop_applaunchname = memopad.Gateway
+service_port          = 3000
+checkport             = true
+ctl_stop              = true
+changelog             = v2.3.11：更新新版全套图标与 PWA 图标资源
+checksum              = 5db3035837a759db4c33c8c87bd27752

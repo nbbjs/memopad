@@ -1,0 +1,39 @@
+/* 基础：reset / 字体 / 链接（v2.0 从 app.css 拆出） */
+/* ============ 基础 ============ */
+/*
+ * 主题变量（v1.1.0）
+ * ------------------------------------------------------------------
+ * 这里只放"默认主题 · 浅色"的一套值，作用是**兜底**：
+ * 首屏内联脚本没跑成（隐私模式、localStorage 被清）、或者 /api/themes 挂了，
+ * 页面靠这一份也能正常显示。
+ *
+ * 运行时真正生效的值由 src/theme.ts 写到 documentElement.style 上（优先级更高），
+ * 来源是三个地方之一：localStorage 缓存的主题包 / 接口返回的主题包 / 本文件的默认值。
+ *
+ * 所以：**不要再往这个文件里加组件级深色规则**。
+ * 需要新颜色就加一个 token，然后在 server/themes/*.json 里给亮暗两套值。
+ */
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/*
+ * 链接色（v1.1 修）：以前 <a class="mini-btn"> 没写 color，浏览器就给默认蓝 #0000EE，
+ * 在深色主题里特别刺眼。统一走主色，按钮形态的链接再单独吃 --text。
+ */
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a.mini-btn, a.mini { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; }
+
+.app { display: flex; flex-direction: column; height: 100%; }

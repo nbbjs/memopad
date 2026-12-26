@@ -1,0 +1,203 @@
+/* 插件：主题选择 / DOM 宿主 / 承载面 / 触摸 / 圆角（v2.0 从 app.css 拆出） */
+/* ============ 主题选择（v1.1） ============ */
+.theme-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.theme-label { font-size: 13px; color: var(--muted); flex: none; }
+.theme-select { flex: 1; height: 30px; font-size: 13px; }
+.theme-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+/* ============ 插件 DOM 宿主（v1.2） ============ */
+/*
+ * 这一层是"插件能长 DOM 的地方"。插件不再往 body 上钉 fixed 浮层，
+ * 全部落在这里，主题变量、层级、安全区都统一由主程序管。
+ */
+.plg-overlay { position: relative; z-index: 90; }
+
+/* 弹窗：遮罩 + 居中卡片，样式只此一份，插件不必各写一套 */
+.plg-modal-mask {
+  position: fixed; inset: 0; z-index: 95;
+  background: var(--scrim);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.plg-modal {
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  width: 100%; max-width: 600px; max-height: 86vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.plg-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+  font-size: 16px; font-weight: 600;
+}
+.plg-modal-x {
+  border: 0; background: none; color: var(--muted);
+  font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px;
+  border-radius: var(--radius-sm);
+}
+.plg-modal-x:hover { background: var(--hover); color: var(--text); }
+.plg-modal-body { padding: 16px; overflow: auto; font-size: 14px; }
+
+/* 扩展面板 */
+.ext-mask {
+  position: fixed; inset: 0; z-index: 88;
+  background: var(--scrim);
+  display: flex; justify-content: flex-end;
+}
+.ext-panel {
+  width: min(420px, 92vw); height: 100%;
+  background: var(--surface); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  animation: ext-in .18s ease;
+}
+@keyframes ext-in { from { transform: translateX(12px); opacity: .6 } to { transform: none; opacity: 1 } }
+.ext-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+  font-size: 16px; font-weight: 600;
+}
+.ext-body { padding: 16px; overflow: auto; flex: 1; }
+.ext-empty { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 0; }
+.ext-empty code, .ext-blocked code { background: var(--surface-2); border-radius: var(--radius-xs); padding: 1px 5px; font-size: 12px; }
+
+.ext-actions { display: flex; flex-direction: column; gap: 8px; }
+.ext-action {
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); cursor: pointer;
+  min-height: 56px;
+}
+.ext-action:hover { background: var(--hover); border-color: var(--line-strong); }
+.ext-action-icon {
+  width: 34px; height: 34px; flex: none; border-radius: var(--radius);
+  background: var(--accent-soft); color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 700;
+}
+.ext-action-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ext-action-label { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-action-from { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ext-host:not(:empty) { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.ext-slot:not(:empty) { margin-top: 12px; }
+
+.ext-blocked {
+  margin-top: 16px; padding: 12px;
+  border: 1px solid var(--warn); border-radius: var(--radius);
+  background: var(--warn-soft); color: var(--text);
+  font-size: 13px; line-height: 1.6;
+}
+.ext-blocked p { margin: 6px 0; color: var(--text-2); }
+.ext-blocked ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* v2.1：原 .ext-btn 上的小绿点（多插件共用入口时提示）已删除。
+   理由：这个点在手机上是顶栏最容易被误读的元素 —— 三条评审分别猜成
+   "通知红点""未读数""当前视图标记"，没人猜对"这里有多个扩展动作"。
+   扩展面板入口本身已经是个四宫格图标，语义够清楚，不需要再加一个解释成本高于收益的点。 */
+
+/* 插件挂载块（mount('page'|'settings'|'panel') 的容器） */
+.plg-mount { display: block; }
+
+/* ============ 整页承载面（v1.2.1） ============ */
+/* 替代旧的 .page-view：加返回栈后需要层级容器，视觉保持原样 */
+.plg-page{
+  position:fixed;inset:0;z-index:45;
+  display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);
+}
+.plg-page-head{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-bottom:1px solid var(--line);
+  background:var(--surface);
+  /* 刘海屏/圆角屏：整页是从 0 开始的，必须自己让开 */
+  padding-top:calc(10px + env(safe-area-inset-top));
+}
+.plg-page-title{font-size: 16px;font-weight:600;flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plg-page-from{font-size: 12px;color:var(--muted);flex:0 0 auto}
+.plg-page-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch}
+.plg-page-layers{min-height:100%}
+
+/* 移动端：把 padding 收一点，给内容腾地方 */
+@media (max-width:640px){
+  .plg-page-body{padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .plg-page-head{padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+}
+
+/* 扩展面板里的"插件整页"入口（v1.3） */
+.ext-pages { margin-bottom: 14px; }
+.ext-pages-h { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.ext-pages-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ext-page {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 38px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface-2); color: var(--text); font-size: 13px;
+}
+
+/* ============ 触摸设备（v1.3） ============
+   用 pointer:coarse 判而不是宽度：平板横屏窗口很宽但照样是手指操作，
+   窄窗口在桌面上却是有鼠标的。这里只放大"手指要点的东西"，不动排版。 */
+@media (pointer: coarse) {
+  /* 便签颜色点（v2.3.5 起只在抽屉里出现）：手指设备放到 18px，横向间距 6px */
+  .swatch { width: 18px; height: 18px; }
+  .mini { min-height: 36px; padding: 0 10px; font-size: 13px; }
+  .card-foot { min-height: 40px; }
+
+  /* 顶栏 / 标签栏 / 抽屉里的图标按钮。
+     v2.1：40 → 44。44 是移动端可点尺寸的下限，36/40 在手机上按偏的概率明显变高
+     （三条评审里有两条都提了齿轮和九宫格"尺寸不足"）。 */
+  .icon-btn { min-width: 44px; min-height: 44px; }
+  .tab { min-height: 40px; }
+
+  /* 横向滚动区加惯性，iOS 上不滑会显得"卡住" */
+  .tabs, .tagbar, .ext-actions { -webkit-overflow-scrolling: touch; }
+}
+
+/* 小屏顶栏收口（必须排在 .page-entries 定义之后才生效） */
+@media (max-width: 640px) {
+  .page-entries { display: none; }
+  .topbar-right { gap: 6px; }
+}
+
+/* ============ 圆角刻度（v1.4） ============
+   三档就够：4（小标记/code）、8（控件：按钮、输入、标签）、14（面：卡片、面板、弹窗）。
+   以前 3/4/5/6/7/8/10/12/16 十种混着用，远看像"没对齐"。 */
+.icon-btn, .primary-btn, .mini-btn, .tab, .tag-chip, .ext-page, .ext-action,
+.qc-input, .search, .mini,
+input[type="text"], input[type="search"], input:not([type]), textarea, select {
+  border-radius: var(--radius-sm);
+}
+/* 注意：.qc-send 不在这张表里 —— v2.1 起它是胶囊（--radius-full）的线条圆钮，
+   定义在 features.css。两处都写会变成"谁后加载谁赢"，改圆角就得改两个地方。 */
+
+/* ============ 输入控件：统一有框 + 强调色（v2.2.3） ============
+   用户的要求是"所有的搜索框输入框都要有边框，也要同步有强调色"。
+   此前至少三种状态并存：搜索框是浅灰胶囊、随手记是隐形（无框无底）、设置项是浅灰线。
+   现在统一成一条：边框 = accent 混 40% 线色，聚焦变实 accent 加一圈 3px 光晕。
+   排除的是三个"内容型"输入：标题、标签、搜索框内部的 input（外面那层已经有框）。 */
+/* 用 :where() 把这条规则的特异度压成 0：靠 !important 生效，
+   但组件里任何具体的 .xxx input 规则都能把它盖回去（比如搜索框里的 input 不该有框）。 */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.title-input):not(.tag-input)),
+:where(textarea), :where(select) {
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line)) !important;
+  background-color: var(--surface);
+  transition: border-color .15s, box-shadow .15s;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not(.title-input):not(.tag-input)):focus,
+:where(textarea):focus, :where(select):focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none !important;
+}
+/* 搜索框：框画在外层胶囊上，里面的 input 自己不能再画一圈 */
+.search input, .search input:focus {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}

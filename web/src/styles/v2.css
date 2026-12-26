@@ -1,0 +1,377 @@
+/*
+ * 视觉 2.0 覆盖层（v2.0）
+ * ------------------------------------------------------------------
+ * 这里是"现代极简"的全部改动，只做覆盖、不改老规则。想调外观先改这个文件。
+ *
+ * 三条设计约束（别破坏）：
+ *   1) 颜色只走 var(--token)。便签配色=整卡淡底（pastel token 原值），不再画顶部色带；
+ *      带图卡不加底——图片本身就是视觉锚点，彩底会和照片打架。
+ *      三套语言分工：墨绿=主操作／pastel=分类／暖橙=状态（置顶、提醒）。
+ *   2) 圆角只用五档 token：--radius-xs 4 / --radius-sm 8 / --radius 14 /
+ *      --radius-lg 20 / --radius-full 胶囊。禁止写裸 px；嵌套用 calc(外层 - 内边距) 保证同心。
+ *   3) 断点只用 640 / 900 / 1280。
+ *
+ * 桌面预留（v2.0）：--sidebar-w 默认 0，所有主区容器的左内边距都吃这个变量。
+ * 以后加侧栏只需渲染 aside + 把变量设成 248px，布局不用重排。
+ */
+
+/* ============ 布局：为侧栏预留 ============ */
+/*
+ * 为什么用"变量留白"而不是现在就把 .app 改成 grid+aside：
+ * 布局一改，所有 fixed 弹层（编辑器、设置、插件宿主、灯箱）的定位链都会重新算一遍，
+ * 风险远超收益。这里只留两个变量 + 两处 padding，以后加侧栏时：
+ *   1) 渲染 <aside class="sidebar">；
+ *   2) 把 --sidebar-w 设成 248px；
+ * 内容自动右移，不需要再动任何布局。
+ */
+.app { --sidebar-w: 0px; }
+.topbar { padding-left: calc(20px + var(--sidebar-w)); }
+.tabs, .tagbar { padding-left: calc(20px + var(--sidebar-w)); }
+.wall { padding-left: calc(20px + var(--sidebar-w)); }
+@media (max-width: 900px) {
+  .app { --sidebar-w: 0px; }
+  .topbar, .tabs, .tagbar, .wall { padding-left: 12px; }
+}
+
+/* ============ 顶栏 ============ */
+.topbar {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  padding: 10px 20px;
+}
+.search {
+  background: var(--surface);
+  /* v2.2.3：搜索框默认就有强调色边框（原来是透明框、只靠底色区分） */
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line));
+  border-radius: var(--radius);
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.primary-btn { border-radius: var(--radius); }
+
+/* 手机顶栏：一行。
+   历史：2.0.0 时是两行（品牌 + 图标 / 搜索铺满），因为四个按钮加品牌挤一行，
+   搜索框只剩 ~120px。2.1 把品牌名收掉（应用名在 PWA 标题栏和图标上已经有了），
+   一排就是 搜索 + 三个图标，纵向省出 ~44px —— 一屏从 1.5 张卡变成 2.5 张。 */
+@media (max-width: 640px) {
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .topbar .brand { display: none; }
+  /* v2.2.3：手机上搜索框去掉那层"盒子"（surface-2 底 + 边框 + 聚焦环）。
+     一个横贯屏幕的胶囊里只放一行占位文字，视觉上比内容还重，实际能输入的宽度却没多多少。
+     现在只剩放大镜 + 输入框本身，顶栏整体高度从 64 降到 56。 */
+  .topbar .search {
+    flex: 1 1 auto; min-width: 0;
+    /* 手机上去掉底色、但**保留边框**（所有输入框都要有框），只把内边距收紧 */
+    background: transparent; padding: 0 10px; gap: 6px;
+  }
+  .topbar .search:focus-within { background: transparent; }
+  .topbar .topbar-right { flex: 0 0 auto; margin-left: 0; }
+  .search input { height: 34px; font-size: 16px; }   /* iOS 低于 16px 聚焦会放大 */
+
+  /* 触控目标 ≥44：原来 36px 的方钮在手机上点不准（调研里 3 条评审都提了） */
+  .topbar .icon-btn { width: 44px; height: 44px; }
+  /* 主操作：去掉实心色块，只留绿色 ＋ 字形。
+     代价是它和旁边两个灰图标重量拉平了，补偿办法只有一个且够用——
+     整条顶栏只有它是绿色（另两个是 var(--muted)），主次交给颜色而不是面积。 */
+  .topbar .primary-btn {
+    width: 44px; height: 44px; padding: 0;
+    justify-content: center;
+    background: transparent; color: var(--accent);
+    box-shadow: none;
+  }
+  .topbar .primary-btn:hover { filter: none; background: var(--hover); }
+  .topbar .primary-btn svg { width: 26px; height: 26px; }
+}
+
+/* ============ 视图切换 ============ */
+/* 桌面：三个文字按钮 + 淡绿底选中（2.0 的原样，没动） */
+.tabs { padding: 10px 20px 0; gap: 4px; }
+.tab {
+  border-radius: var(--radius-full);
+  padding: 5px 12px;
+  transition: background .15s, color .15s;
+}
+.tab.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* 手机：一条等宽分段控件。
+   为什么不用三个胶囊：胶囊宽度随文字走（"全部"比"回收站"短一半），
+   视觉上像三个散落的按钮；分段控件等分、外框一体，一眼看出"三选一"。 */
+@media (max-width: 640px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    margin: 10px 12px 0;
+    padding: 3px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .tabs .tab {
+    border-radius: calc(var(--radius) - 3px);   /* 同心：外层 14 - 内边距 3 */
+    padding: 7px 0;
+    font-size: 13px;
+    text-align: center;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .tabs .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}
+
+/* ============ 标签 ============ */
+.tagbar { padding: 10px 20px 0; gap: 6px; display: flex; align-items: center; min-width: 0; }
+/* 左段可横滚、右段固定：否则"标签"按钮会压住后面的 chip */
+.tag-scroll {
+  display: flex; align-items: center; gap: 6px;
+  overflow-x: auto; scrollbar-width: none;
+  flex: 1 1 auto; min-width: 0;
+}
+.tag-scroll::-webkit-scrollbar { display: none; }
+/* 右缘渐隐：滚动区边缘的 chip 不再被"拦腰切断"，而是淡出（遮罩不占布局） */
+@media (max-width: 640px) {
+  .tag-scroll { mask-image: linear-gradient(to right, #000 92%, transparent 100%); }
+}
+.tag-chip {
+  border-color: transparent;
+  background: var(--surface-2);
+  border-radius: var(--radius-full);
+  padding: 5px 11px;
+}
+.tag-chip.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 手机：标签条一行 + 末尾常驻"标签 N"按钮（点开全局面板）。标签再多也不会翻不到 */
+.tag-more {
+  flex: 0 0 auto; display: none;
+  align-items: center; gap: 4px;
+  padding: 5px 11px; font-size: 13px;
+  border: 1px solid var(--line); border-radius: var(--radius-full);
+  background: var(--surface); color: var(--muted);
+}
+/* 计数用更淡的字重和颜色，别让"标签 N"比左边的 #标签 chip 还抢眼 */
+.tag-more-n {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+/* 有标签筛选时才出现的"清除"chip（原来第一颗是"全部"，和状态行的"全部"撞名） */
+.tag-clear { color: var(--accent); font-weight: 600; }
+.tag-clear:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@media (max-width: 640px) {
+  .tagbar { padding: 8px 12px 0; }
+  .tag-more { display: inline-flex; }
+}
+
+/* 标签面板（手机全屏图片式列表，桌面居中弹层） */
+.tag-sheet-mask {
+  position: fixed; inset: 0; z-index: 60;
+  background: color-mix(in srgb, var(--text) 32%, transparent);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.tag-sheet {
+  width: 100%; max-height: 78vh;
+  background: var(--surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 641px) {
+  .tag-sheet-mask { align-items: center; }
+  .tag-sheet { width: 460px; max-height: 70vh; border-radius: var(--radius-lg); }
+}
+.tag-sheet-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 16px 10px; border-bottom: 1px solid var(--line);
+}
+.tag-sheet-title { font-weight: 650; font-size: 16px; flex: 1; }
+.tag-sheet-body { overflow: auto; padding: 10px 12px 16px; }
+.tag-sheet-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 11px 10px; border: 0; background: transparent;
+  /* 同心：外层 tag-sheet 是 lg 20，body 内边距 12 → 20-12=8 */
+  border-radius: var(--radius-sm); text-align: left; font-size: 14px;
+}
+.tag-sheet-item:hover { background: var(--hover); }
+.tag-sheet-item.on { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.tag-sheet-item .tsi-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+.tag-sheet-item .tsi-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: 0 0 auto; }
+.tag-sheet-empty { padding: 28px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+.tag-sheet-foot { display: flex; gap: 8px; padding: 10px 14px 14px; }
+
+/* ============ 卡片：现代极简 ============ */
+.grid { column-gap: 12px; }
+.card {
+  /* 纯靠阴影在浅色底上会"糊"成一片，补一道极淡描边拉出边界（深色主题下几乎看不见，无害） */
+  border: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent),
+              0 2px 10px color-mix(in srgb, var(--text) 4%, transparent);
+  /* v2：图要贴边，内边距交给 .card-body */
+  padding: 0;
+  overflow: hidden;
+  transition: box-shadow .16s ease, transform .16s ease;
+}
+/* 不用 transform 做 hover：transform 会让卡片成为 fixed 子元素的包含块，
+   之前灯箱就因此只盖住一张卡。改"阴影加深 + 描边变深"，效果一样稳。
+   v2.1 补一行 transform:none —— layout.css 那边还有一条 `translateY(-2px)`，
+   注释说了不用 transform 却没真正关掉，桌面 hover 一直在上移 2px（灯箱那类问题随时复现）。 */
+.card:hover {
+  transform: none;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 5%, transparent),
+              0 10px 26px color-mix(in srgb, var(--text) 9%, transparent);
+  border-color: color-mix(in srgb, var(--line-strong) 80%, transparent);
+}
+/* v2.1：便签配色回到"整卡淡底"，色带有意删除。
+   历史：2.0.0 是左侧 3px 竖条（看不见），2.0.2 改成顶部 8px 通栏横带（saturate 2.8 压深）。
+   但三条独立评审里，没人把那条带读成"分类"——有人说像加载占位块、有人说像 hover 残留、
+   有人说它是"配色里最跳的孤立色"。一条横条不管多宽多深都会被读成装饰。
+   现在的分工：
+     · 分类 = 整卡淡底（就是 --card-* 这组 token 本来的用途，2.0 时被下面那行覆盖成白卡了）
+     · 置顶 = 描边 + 暖橙图钉（见下）
+     · 带图卡不加底：图片本身就是视觉锚点，彩底会和照片打架
+   注意这里不写 background —— 直接用 layout.css 里 .card.color-* 的原定义，
+   两处都写会变成"后一条赢"，以后改色就得改两个地方。 */
+/* 置顶：描边 + 右上角暖色图钉。描边本身定义在 layout.css（1.5px / 55% 主色），
+   这里不重复写 —— 之前 2.0.2 在这写过 `.card.pinned { outline: none }` 把描边关掉换色带，
+   现在反过来，别再出现"两处都写、谁后加载谁赢"。 */
+
+.card-body { padding: 12px 14px 8px; }
+.card-title { font-size: 15px; font-weight: 600; line-height: 1.45; margin: 0 0 4px; }
+.card-text {
+  font-size: 13px; line-height: 1.62;
+  color: color-mix(in srgb, var(--text) 74%, transparent);
+  -webkit-line-clamp: 6;
+}
+/* 空便签的正文占位：比正常正文再淡一档，读起来是"这里本来该有字"而不是一条内容 */
+.card-empty { color: color-mix(in srgb, var(--muted) 62%, transparent); }
+.card-foot { margin: 8px 14px 0; padding: 7px 0 9px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+
+/* v2.3.5 清理：这里原本是 2.x 的"通栏大图网格"（.card-media + .card-media.n1~n4 + .cm-img
+   + .cm-more + .card-media-wrap）。3.0 已把卡片改成 76px 侧缩略图（.card-thumb，见 NoteCard），
+   整套类名在代码里再无引用 —— 留着它只会让人以为改图区样式要来这里改。
+   真正在用的：灯箱（下面 .lightbox 那一套）和密度开关里的 .card-text 行数。 */
+
+/* 密度（v2.0）：紧凑 / 舒适 / 大图，写在 html[data-density] 上，localStorage 记住 */
+html[data-density='compact'] .card-text { -webkit-line-clamp: 3; }
+html[data-density='comfortable'] .card-text { -webkit-line-clamp: 6; }
+html[data-density='large'] .card-text { -webkit-line-clamp: 10; }
+
+/* 图片灯箱：点图看原图（手机上是主要看图方式，不能只能进编辑器看） */
+.lightbox {
+  position: fixed; inset: 0; z-index: 80;
+  background: color-mix(in srgb, #000 82%, transparent);
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px;
+  animation: lb-in .16s ease;
+}
+@keyframes lb-in { from { opacity: 0 } to { opacity: 1 } }
+.lightbox img {
+  max-width: 100%; max-height: 100%;
+  object-fit: contain; border-radius: var(--radius-sm);
+}
+.lightbox-close {
+  position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 10px;
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 0; background: color-mix(in srgb, #fff 18%, transparent);
+  color: #fff; font-size: 18px; line-height: 1;
+}
+
+/* 骨架卡：跟着新结构（图上文下），加载完不跳版 */
+/* v2.3.5：骨架卡的尺寸定义搬去 v3.css（卡片结构已改成左文右缩略图），
+   这里只留"别让它吃指针事件"这条与结构无关的。 */
+
+/* ============ 空状态 ============ */
+.empty { padding: 64px 20px; line-height: 1.8; }
+@media (max-width: 640px) { .empty { padding: 48px 16px; } }
+
+/* ============ 编辑器：手机全屏、桌面右侧抽屉 ============ */
+@media (max-width: 640px) {
+  .editor-panel { border-radius: 0; }
+}
+
+
+/* ============ 大屏：多一栏 ============ */
+/* 1600 以上仍是 4 栏的话卡片会宽到 460px，图片显得糊、一屏也看不了几张 */
+@media (min-width: 1600px) {
+  .grid { column-count: 5; }
+}
+
+/* ============ 顶栏图标统一 ============ */
+/* emoji 和 svg 混在一排，尺寸天然不齐：给容器定死尺寸，居中放，视觉才成一条线 */
+.topbar .icon-btn {
+  width: 34px; height: 34px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-full);
+  font-size: 16px; line-height: 1;
+  /* v2.2.3：顶栏也去掉方框，跟着"头部按钮"这一套走（无边框 + 强调色 + 图标 20px）。
+     原来三个方框并排，跟编辑页、面板头的无框按钮混在一起就是两套语言。 */
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.topbar .icon-btn svg { width: 20px; height: 20px; }
+.topbar .icon-btn:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* ============ 手机端：卡片操作收进"⋯" ============ */
+/*
+ * 为什么：手机上 7 个色点 + 复制/置顶/归档/删除 全铺开，卡片底部占掉 90px，
+ * 一屏 2 张卡里有一张半是操作按钮，滑起来很吵。收进菜单后默认只有时间和"⋯"。
+ */
+/* v2.3.5：.card-ops-toggle 的尺寸/显示只在 v3.css 定义一处。
+   以前 v2 在这里写 display:none + 手机 44×36、v3 又写 24×24，后加载的 v3 把手机尺寸压回 24，
+   桌面则永远是 display:none —— 桌面版卡片因此没有任何操作入口。这类"两处定义、后写的赢"
+   就是本轮全库审核要清的东西。 */
+@media (max-width: 640px) {
+  .card-foot { align-items: center; }
+  /* v2.1：品牌行整块收掉（顶栏改一行），下面两条旧的品牌样式作废 */
+  .brand-name { display: none; }
+  .search { border-radius: var(--radius); }
+}
+
+/* ============ 编辑器：手机端收紧 ============ */
+/*
+ * 两个真问题（390 宽实测）：
+ *   1) title-input 是 <input>，flex 子项默认 min-width:auto = 它自己的 size 宽度，
+ *      于是标题输入框把"已自动保存"和关闭按钮挤出屏幕（整页横向可拖）。
+ *   2) 工具栏 9 个按钮在手机上换行成两排，占掉 90px 高度。
+ */
+.title-input { min-width: 0; }
+@media (max-width: 640px) {
+  .editor-head { padding: 10px 12px 4px; gap: 6px; }
+  .title-input { font-size: 17px; }
+  .save-state { font-size: 11px; white-space: nowrap; }
+  /* 工具栏横滚而不是换行：高度只占一行，按钮还都点得到 */
+  .editor-toolbar {
+    flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; padding: 4px 8px 6px;
+  }
+  .editor-toolbar::-webkit-scrollbar { display: none; }
+  .editor-toolbar > * { flex: 0 0 auto; }
+}

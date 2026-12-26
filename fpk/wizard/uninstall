@@ -1,0 +1,23 @@
+[
+  {
+    "stepTitle": "卸载选项",
+    "items": [
+      {
+        "type": "select",
+        "field": "wizard_data_action",
+        "label": "便签数据如何处理",
+        "initValue": "keep",
+        "options": [
+          {
+            "label": "保留数据（推荐）：便签、附件、插件都留着，重装后自动恢复",
+            "value": "keep"
+          },
+          {
+            "label": "删除数据：便签、附件、插件全部清空，无法找回",
+            "value": "delete"
+          }
+        ]
+      }
+    ]
+  }
+]

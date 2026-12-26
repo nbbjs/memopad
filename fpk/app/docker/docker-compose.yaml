@@ -1,0 +1,36 @@
+version: "3.8"
+
+services:
+  memopad:
+    container_name: memopad
+    image: memopad:2.3.11
+    # 镜像由 cmd 脚本从包里 load，严禁去 registry 拉——拉不到就会拖几十秒再报"启动失败"
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - TZ=Asia/Shanghai
+      # 容器内也监听这个端口，宿主/容器/service_port 三者一致
+      - PORT=3000
+      # v2.2.0 飞牛统一网关：在挂进来的 target 目录下建 Unix Socket，
+      # 由 trim_http_cgi 转发 /app/memopad/* 进来（官方文档要求 socket 就在 target 下）。
+      # 前缀也一并传进去：网关转发时**不剥前缀**，应用得自己处理。
+      - MEMOPAD_GATEWAY_SOCKET=/app/target/app.sock
+      - MEMOPAD_GATEWAY_PREFIX=/app/memopad
+    volumes:
+      # 用 :? 会直接失败，用 :- 给默认值：万一飞牛没把 TRIM_PKGVAR 传进 compose，
+      # 也不会展开成 ":/data" 这种非法挂载（那正是"执行docker-project启动失败"的经典原因）
+      - "${TRIM_PKGVAR:-/vol1/@appdata/memopad}/data:/data"
+      - "${TRIM_PKGVAR:-/vol1/@appdata/memopad}/plugins:/app/plugins"
+      # 网关 socket 的落脚点。TRIM_APPDEST 本身就是应用根（/volN/@appcenter/<app>），
+      # 容器里 /app/target 就对应它，写 app.sock 落地即网关要的 /var/apps/<app>/target/app.sock。
+      # ★ 2.2.2 修：这里以前多拼了一层 /target，docker 会在应用根下新建一个空目录，
+      #   socket 建在那儿，网关去应用根找永远找不到（症状：容器日志"已监听"、宿主没有文件）。
+      # 同样必须给 :- 默认值，否则独立 docker 部署会展开成 ":/app/target" -> 挂载非法 -> 启动失败。
+      - "${TRIM_APPDEST:-/var/apps/memopad}:/app/target"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
