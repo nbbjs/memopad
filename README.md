@@ -124,6 +124,10 @@ export function activate(api) {
 
 代码全部新写，没有复制 Nowen Note 的任何实现，只参考了"便签应该长什么样"这一产品形态。
 
+## 致谢与参考
+
+- 便签主体功能为独立实现；其中「小米便签导入」与「OPPO 云便签导入」插件参考了「弄文笔记」的相关代码，在此致谢。
+
 ## 安装包下载
 
 飞牛 FPK 安装包、离线 Docker 镜像（`.tar.gz`）和独立部署 `docker-compose.yml` 都在 [Releases](https://github.com/nbbjs/memopad/releases/latest) 下载，仓库内只保留源码。
