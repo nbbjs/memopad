@@ -87,7 +87,11 @@ export function activate(api) {
 配一个 `manifest.json` 声明 `id / name / version / permissions`，丢进 `plugins/`，设置里打开开关即可。
 需要出网或密钥就写 `server.js`，前端用 `api.call(method, args)` 调，出网必须声明 `httpAllowlist`。
 
-完整说明见 `docs/插件开发指南.md`。
+完整的插件说明和 11 款插件源码已放到独立插件仓库：[nbbjs/memopad-plugins](https://github.com/nbbjs/memopad-plugins)（含可直接上传安装的插件 zip）。
+
+- 快速上手：[插件开发指南](https://github.com/nbbjs/memopad-plugins/blob/main/docs/plugin-guide.md)
+- 用 AI 写插件：[插件开发规范（AI 版）](https://github.com/nbbjs/memopad-plugins/blob/main/docs/plugin-ai-spec.md)（文末有可整段复制的 AI 任务模板）
+- 下载单个插件 zip：[memopad-plugins Releases](https://github.com/nbbjs/memopad-plugins/releases)
 
 ## 已实测通过的链路
 
