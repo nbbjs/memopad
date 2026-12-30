@@ -138,3 +138,7 @@ export function activate(api) {
 
 - FPK：在飞牛「应用中心 → 手动安装」选择 `.fpk` 文件。
 - 独立 Docker：先 `docker load -i memopad-2.3.11-image.tar.gz`，再用 `MemoPad-docker-compose.yml` 启动，默认端口 `3000`。
+
+## 隐私政策
+
+本应用的隐私政策见 [PRIVACY.md](./PRIVACY.md)。
